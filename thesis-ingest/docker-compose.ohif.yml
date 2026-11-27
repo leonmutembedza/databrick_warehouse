@@ -1,8 +1,0 @@
-services:
-  ohif-viewer:
-    image: ohif/app:v3.9.2
-    ports:
-      - "3000:80"
-    volumes:
-      - ./ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
-    restart: unless-stopped
