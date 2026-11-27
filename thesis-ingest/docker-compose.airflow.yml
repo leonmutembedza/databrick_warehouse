@@ -1,0 +1,131 @@
+services:
+  airflow-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes: [airflow-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  airflow-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    # Match the official Airflow image user. On Linux, make the host bronze
+    # directory writable first: sudo chown -R 50000:0 bronze.
+    user: "50000:0"
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    env_file: [.env]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "leon:admin"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /home/airflow/simple_auth_manager_passwords.json
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_AUTH_JWT_SECRET:?Set AIRFLOW_API_AUTH_JWT_SECRET in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?Set AIRFLOW_API_SECRET_KEY in .env}
+      AIRFLOW__CORE__HOSTNAME_CALLABLE: thesis_ingest.airflow_host.task_log_hostname
+      AIRFLOW_TASK_LOG_HOSTNAME: airflow-scheduler
+      PYTHONPATH: /opt/thesis-ingest/src
+      BRONZE_ROOT: /data/bronze
+      SILVER_ROOT: /data/silver
+      GOLD_ROOT: /data/gold
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - .:/opt/thesis-ingest
+      - ./bronze:/data/bronze
+      - ./silver:/data/silver
+      - ./gold:/data/gold
+      - airflow-home:/home/airflow
+    command: bash -c "set -e; airflow db migrate"
+  airflow-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    user: "50000:0"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    env_file: [.env]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "leon:admin"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /home/airflow/simple_auth_manager_passwords.json
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_AUTH_JWT_SECRET:?Set AIRFLOW_API_AUTH_JWT_SECRET in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?Set AIRFLOW_API_SECRET_KEY in .env}
+      AIRFLOW__CORE__HOSTNAME_CALLABLE: thesis_ingest.airflow_host.task_log_hostname
+      AIRFLOW_TASK_LOG_HOSTNAME: airflow-scheduler
+      PYTHONPATH: /opt/thesis-ingest/src
+      BRONZE_ROOT: /data/bronze
+      SILVER_ROOT: /data/silver
+      GOLD_ROOT: /data/gold
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - .:/opt/thesis-ingest
+      - ./bronze:/data/bronze
+      - ./silver:/data/silver
+      - ./gold:/data/gold
+      - airflow-home:/home/airflow
+    command: airflow scheduler
+  airflow-dag-processor:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    user: "50000:0"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    env_file: [.env]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "leon:admin"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /home/airflow/simple_auth_manager_passwords.json
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_AUTH_JWT_SECRET:?Set AIRFLOW_API_AUTH_JWT_SECRET in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?Set AIRFLOW_API_SECRET_KEY in .env}
+      AIRFLOW__CORE__HOSTNAME_CALLABLE: thesis_ingest.airflow_host.task_log_hostname
+      AIRFLOW_TASK_LOG_HOSTNAME: airflow-scheduler
+      PYTHONPATH: /opt/thesis-ingest/src
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - .:/opt/thesis-ingest
+      - airflow-home:/home/airflow
+    command: airflow dag-processor
+  airflow-api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    user: "50000:0"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    env_file: [.env]
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "leon:admin"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /home/airflow/simple_auth_manager_passwords.json
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_AUTH_JWT_SECRET:?Set AIRFLOW_API_AUTH_JWT_SECRET in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?Set AIRFLOW_API_SECRET_KEY in .env}
+      AIRFLOW__CORE__HOSTNAME_CALLABLE: thesis_ingest.airflow_host.task_log_hostname
+      AIRFLOW_TASK_LOG_HOSTNAME: airflow-scheduler
+      PYTHONPATH: /opt/thesis-ingest/src
+    volumes:
+      - .:/opt/thesis-ingest
+      - airflow-home:/home/airflow
+    command: airflow api-server --port 8080
+    ports: ["8080:8080"]
+volumes:
+  airflow-db:
+  airflow-home:

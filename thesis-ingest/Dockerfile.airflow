@@ -1,0 +1,8 @@
+FROM apache/airflow:3.0.4
+
+USER root
+COPY . /opt/thesis-ingest
+RUN chown -R airflow:root /opt/thesis-ingest
+
+USER airflow
+RUN pip install --no-cache-dir /opt/thesis-ingest

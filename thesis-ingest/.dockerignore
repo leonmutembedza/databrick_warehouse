@@ -1,0 +1,13 @@
+.git
+.venv
+bronze
+graphify-out
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+.env
+*.part
+ca.pem
+tests
+notebooks
